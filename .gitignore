@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+node_modules/
+.env
+backups/*
+!backups/.gitkeep
+.venv/
+venv/
+.DS_Store

@@ -1,0 +1,39 @@
+digraph G {
+  graph [rankdir=TB, fontname="Inter", bgcolor="white", pad=0.3, nodesep=0.35, ranksep=0.5, dpi=200, newrank=true];
+  node [fontname="Inter", fontsize=10, shape=box, style="rounded,filled", color="#4f5d2f", fillcolor="#fffaf2", penwidth=1.2];
+  edge [fontname="Inter", fontsize=8.5, color="#5b5348"];
+
+  users [label="Clients\nTunisie & diaspora", shape=oval, fillcolor="#e3ecf7", color="#2a5185"];
+
+  subgraph cluster_cloud {
+    label="Cloud public – région la plus proche (ex. Europe de l'Ouest / Sud) – 2 zones de disponibilité"; fontsize=11; style="rounded"; color="#2a5185"; fontcolor="#2a5185";
+    cdn [label="CDN + WAF\n(SaaS)\ncache, anti-DDoS", fillcolor="#e3ecf7", color="#2a5185"];
+    lb [label="Load balancer\nmanagé", fillcolor="#e3ecf7", color="#2a5185"];
+    subgraph cluster_paas {
+      label="Plateforme de conteneurs managée (PaaS / CaaS) – autoscaling"; style="rounded,dashed"; color="#4f5d2f"; fontcolor="#4f5d2f"; fontsize=9;
+      gw [label="API Gateway"];
+      ms [label="Microservices\ncatalogue · orders\nnotifications · analytics", fillcolor="#3a4522", fontcolor="white", color="#3a4522"];
+    }
+    subgraph cluster_db {
+      label="DBaaS (haute disponibilité, sauvegardes automatiques)"; style="rounded,dashed"; color="#2f7d4f"; fontcolor="#2f7d4f"; fontsize=9;
+      pg [label="PostgreSQL managé\n(catalogue, orders)", shape=cylinder, fillcolor="#e7efe1", color="#2f7d4f"];
+      mg [label="MongoDB managé\n(notifications)", shape=cylinder, fillcolor="#e7efe1", color="#2f7d4f"];
+    }
+    faas [label="FaaS\nredimensionnement d'images\nexports, tâches planifiées", fillcolor="#fbeedd", color="#b7791f"];
+    obj [label="Stockage objet\nimages produits\nsauvegardes (rétention)", shape=folder, fillcolor="#f6f0e6", color="#7a6f62"];
+    iaas [label="IaaS (VM)\nCI runners, outils\nspécifiques", fillcolor="#efe5d3", color="#7a6f62"];
+    mon [label="Supervision\nmétriques · logs · alertes", fillcolor="#fbeedd", color="#b7791f"];
+  }
+  subgraph cluster_saas {
+    label="SaaS externes"; style="rounded,dashed"; color="#b5562f"; fontcolor="#b5562f"; fontsize=9;
+    pay [label="Passerelle de paiement\ntunisienne"];
+    mail [label="E-mailing / SMS\ntransactionnels"];
+    crm [label="CRM & bureautique\ncollaborative"];
+  }
+  users -> cdn -> lb -> gw -> ms;
+  ms -> pg; ms -> mg; ms -> faas [style=dashed]; faas -> obj [style=dashed];
+  pg -> obj [label=" sauvegardes", style=dashed];
+  ms -> pay [style=dashed]; ms -> mail [style=dashed]; ms -> crm [style=dashed];
+  ms -> mon [style=dotted, color="#b7791f"];
+  iaas -> ms [style=dotted, label=" déploie"];
+}

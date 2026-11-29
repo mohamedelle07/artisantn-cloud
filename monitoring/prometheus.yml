@@ -1,0 +1,35 @@
+# Prometheus : collecte des metriques de chaque microservice toutes les 10 s.
+# dns_sd_configs decouvre automatiquement TOUS les replicas d'un service
+# (ex. apres "docker compose up -d --scale catalogue=3").
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: catalogue
+    dns_sd_configs:
+      - names: [catalogue]
+        type: A
+        port: 5000
+
+  - job_name: orders
+    dns_sd_configs:
+      - names: [orders]
+        type: A
+        port: 5000
+
+  - job_name: analytics
+    dns_sd_configs:
+      - names: [analytics]
+        type: A
+        port: 5000
+
+  - job_name: notifications
+    dns_sd_configs:
+      - names: [notifications]
+        type: A
+        port: 3000
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

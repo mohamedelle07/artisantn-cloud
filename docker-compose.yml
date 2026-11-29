@@ -1,0 +1,213 @@
+# =============================================================================
+#  ArtisanTN - plateforme e-commerce en microservices
+#  Lancement :  docker compose up -d          (construit les images au 1er lancement)
+#  Boutique  :  http://localhost:8080          Tableau de bord : http://localhost:8080/admin.html
+#  Grafana   :  http://localhost:3001          Prometheus      : http://localhost:9090
+#  Scaling   :  docker compose up -d --scale catalogue=3 --scale orders=2
+# =============================================================================
+name: artisantn
+
+# ---------------------------------------------------------------- valeurs communes
+x-app-defaults: &app-defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }   # rotation des logs
+  deploy:
+    resources:
+      limits: { cpus: "0.50", memory: 256M }
+
+x-db-defaults: &db-defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+  networks: [data]
+
+services:
+  # =========================================================== point d'entree
+  gateway:
+    <<: *app-defaults
+    build: ./gateway
+    image: artisantn/gateway:1.0
+    ports:
+      - "${GATEWAY_PORT:-8080}:80"
+    networks: [public, backend]
+    depends_on: [catalogue, orders, notifications, analytics]
+
+  # =========================================================== microservices
+  catalogue:
+    <<: *app-defaults
+    build: ./services/catalogue
+    image: artisantn/catalogue:1.0
+    environment:
+      DATABASE_URL: postgresql+psycopg://${CATALOGUE_DB_USER:-catalogue}:${CATALOGUE_DB_PASSWORD:-catalogue_pwd}@catalogue-db:5432/catalogue
+      NOTIFICATIONS_URL: http://notifications:3000
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-changeme-admin-key}
+      LOW_STOCK_THRESHOLD: ${LOW_STOCK_THRESHOLD:-5}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-stock@artisantn.tn}
+    networks: [backend, data]
+    depends_on:
+      catalogue-db: { condition: service_healthy }
+
+  orders:
+    <<: *app-defaults
+    build: ./services/orders
+    image: artisantn/orders:1.0
+    environment:
+      DATABASE_URL: postgresql+psycopg://${ORDERS_DB_USER:-orders}:${ORDERS_DB_PASSWORD:-orders_pwd}@orders-db:5432/orders
+      CATALOGUE_URL: http://catalogue:5000
+      NOTIFICATIONS_URL: http://notifications:3000
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-changeme-admin-key}
+    networks: [backend, data]
+    depends_on:
+      orders-db: { condition: service_healthy }
+      catalogue: { condition: service_started }
+      notifications: { condition: service_started }
+
+  notifications:
+    <<: *app-defaults
+    build: ./services/notifications
+    image: artisantn/notifications:1.0
+    environment:
+      MONGO_URL: mongodb://${MONGO_USER:-notif}:${MONGO_PASSWORD:-notif_pwd}@notifications-db:27017/?authSource=admin
+      MONGO_DB: notifications
+    networks: [backend, data]
+    depends_on:
+      notifications-db: { condition: service_healthy }
+
+  analytics:
+    <<: *app-defaults
+    build: ./services/analytics
+    image: artisantn/analytics:1.0
+    environment:
+      ORDERS_URL: http://orders:5000
+      CATALOGUE_URL: http://catalogue:5000
+      ANALYTICS_DB: /data/analytics.db
+      LOW_STOCK_THRESHOLD: ${LOW_STOCK_THRESHOLD:-5}
+    volumes:
+      - analytics-data:/data            # base SQLite persistante
+    networks: [backend]
+    depends_on: [orders, catalogue]
+
+  # =========================================================== bases de donnees
+  # Une base par service (pattern "database per service")
+  catalogue-db:
+    <<: *db-defaults
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: catalogue
+      POSTGRES_USER: ${CATALOGUE_DB_USER:-catalogue}
+      POSTGRES_PASSWORD: ${CATALOGUE_DB_PASSWORD:-catalogue_pwd}
+    volumes:
+      - catalogue-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  orders-db:
+    <<: *db-defaults
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: ${ORDERS_DB_USER:-orders}
+      POSTGRES_PASSWORD: ${ORDERS_DB_PASSWORD:-orders_pwd}
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  notifications-db:
+    <<: *db-defaults
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-notif}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-notif_pwd}
+    volumes:
+      - notifications-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # =========================================================== sauvegardes automatiques
+  # Remplace les « sauvegardes manuelles » : dump des bases PostgreSQL au demarrage
+  # puis toutes les BACKUP_INTERVAL_SECONDS, avec retention de BACKUP_RETENTION_DAYS jours.
+  backup:
+    <<: *db-defaults
+    image: postgres:16-alpine
+    environment:
+      CATALOGUE_DB_USER: ${CATALOGUE_DB_USER:-catalogue}
+      CATALOGUE_DB_PASSWORD: ${CATALOGUE_DB_PASSWORD:-catalogue_pwd}
+      ORDERS_DB_USER: ${ORDERS_DB_USER:-orders}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:-orders_pwd}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          TS=$$(date +%Y%m%d-%H%M%S)
+          PGPASSWORD="$$CATALOGUE_DB_PASSWORD" pg_dump -h catalogue-db -U "$$CATALOGUE_DB_USER" catalogue | gzip > /backups/catalogue-$$TS.sql.gz
+          PGPASSWORD="$$ORDERS_DB_PASSWORD" pg_dump -h orders-db -U "$$ORDERS_DB_USER" orders | gzip > /backups/orders-$$TS.sql.gz
+          find /backups -name '*.sql.gz' -mtime +$$BACKUP_RETENTION_DAYS -delete
+          echo "[backup] $$TS : catalogue + orders sauvegardees dans ./backups"
+          sleep $$BACKUP_INTERVAL_SECONDS
+        done
+    depends_on:
+      catalogue-db: { condition: service_healthy }
+      orders-db: { condition: service_healthy }
+
+  # =========================================================== supervision
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    networks: [backend]
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"            # consultation sans login pour la demo
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/artisantn-overview.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    networks: [public, backend]
+    depends_on: [prometheus]
+
+# ---------------------------------------------------------------- reseaux personnalises
+networks:
+  public:      # exposition vers l'hote (gateway, grafana)
+  backend:     # communication entre microservices
+  data:        # acces aux bases : isole, sans acces Internet
+    internal: true
+
+# ---------------------------------------------------------------- volumes persistants
+volumes:
+  catalogue-data:
+  orders-data:
+  notifications-data:
+  analytics-data:
+  prometheus-data:
+  grafana-data:

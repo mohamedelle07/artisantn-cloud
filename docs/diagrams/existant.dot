@@ -1,0 +1,19 @@
+digraph G {
+  graph [rankdir=LR, fontname="Inter", bgcolor="white", pad=0.3, nodesep=0.5, ranksep=0.7, dpi=200];
+  node [fontname="Inter", fontsize=11, shape=box, style="rounded,filled", color="#7a6f62", fillcolor="#fffaf2", penwidth=1.2];
+  edge [fontname="Inter", fontsize=9, color="#7a6f62"];
+  clients [label="Clients\n(navigateur / mobile)", shape=oval, fillcolor="#e3ecf7", color="#2a5185"];
+  subgraph cluster_srv {
+    label="Serveur physique unique (locaux de la PME)"; fontname="Inter"; fontsize=11; style="rounded,dashed"; color="#b03a2e"; fontcolor="#b03a2e";
+    web [label="Site e-commerce\n(application monolithique)"];
+    db [label="MySQL local", shape=cylinder, fillcolor="#f6dfdc", color="#b03a2e"];
+    web -> db;
+  }
+  backup [label="Sauvegardes manuelles\n(disque externe, irrégulières)", fillcolor="#fbeedd", color="#b7791f"];
+  admin [label="Gérant / employé\n(maintenance manuelle)", shape=oval, fillcolor="#efe5d3"];
+  clients -> web [label="HTTP(S)"];
+  db -> backup [style=dashed, label="copie manuelle"];
+  admin -> web [style=dashed];
+  spof [label="⚠ Point de défaillance unique\n⚠ Aucune supervision\n⚠ Aucune élasticité", shape=note, fillcolor="#f6dfdc", color="#b03a2e", fontcolor="#7c2a21"];
+  db -> spof [style=invis];
+}

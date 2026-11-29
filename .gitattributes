@@ -1,0 +1,5 @@
+# Les scripts shell doivent garder des fins de ligne Unix (LF), meme clones sous Windows
+*.sh text eol=lf
+*.yml text eol=lf
+*.conf text eol=lf
+Dockerfile text eol=lf

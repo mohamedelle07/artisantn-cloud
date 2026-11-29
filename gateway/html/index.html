@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ArtisanTN – Cosmétiques naturels, huiles essentielles et savons</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><h1>ArtisanTN</h1><span>Artisanat naturel de Tunisie</span></div>
+    <nav>
+      <a href="index.html" class="active">Boutique</a>
+      <a href="admin.html">Tableau de bord</a>
+      <button class="cart-btn" id="cartBtn">Panier (<span id="cartCount">0</span>)</button>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h2>Le meilleur de l'artisanat tunisien</h2>
+    <p>Savons saponifiés à froid, huiles essentielles du Cap Bon et cosmétiques naturels.
+       Cette boutique est un prototype : chaque action appelle les microservices Catalogue, Commandes et Notifications.</p>
+  </section>
+
+  <main>
+    <div class="filters" id="filters">
+      <button class="chip active" data-cat="">Tout</button>
+      <input class="search" id="search" type="search" placeholder="Rechercher un produit…">
+    </div>
+    <div class="grid" id="products"><p class="muted">Chargement du catalogue…</p></div>
+  </main>
+
+  <div class="backdrop" id="backdrop"></div>
+  <aside class="drawer" id="drawer" aria-label="Panier">
+    <header><h3>Votre panier</h3><button class="close" id="closeCart" aria-label="Fermer">×</button></header>
+    <div class="content">
+      <div id="cartLines"><p class="muted">Votre panier est vide.</p></div>
+      <div class="total"><span>Total</span><span id="cartTotal">0,000 TND</span></div>
+      <form id="checkout">
+        <label>Nom complet<input name="name" required placeholder="Amira Ben Salah"></label>
+        <label>E-mail<input name="email" type="email" required placeholder="amira@exemple.tn"></label>
+        <label>Téléphone<input name="phone" placeholder="+216 20 000 000"></label>
+        <label>Ville
+          <select name="city">
+            <option>Tunis</option><option>Ariana</option><option>Ben Arous</option><option>Sfax</option>
+            <option>Sousse</option><option>Nabeul</option><option>Monastir</option><option>Bizerte</option>
+            <option>Gabès</option><option>Kairouan</option><option>Tozeur</option><option>Djerba</option>
+          </select>
+        </label>
+        <label>Adresse<input name="address" placeholder="12 rue de la Médina"></label>
+        <button class="primary" id="orderBtn" type="submit">Valider la commande</button>
+      </form>
+      <div id="result"></div>
+    </div>
+  </aside>
+
+  <footer class="tech" id="techInfo">Prototype microservices – Docker Compose</footer>
+  <script src="shop.js"></script>
+</body>
+</html>

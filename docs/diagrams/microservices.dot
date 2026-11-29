@@ -1,0 +1,54 @@
+digraph G {
+  graph [rankdir=TB, fontname="Inter", bgcolor="white", pad=0.3, nodesep=0.35, ranksep=0.55, dpi=200, newrank=true];
+  node [fontname="Inter", fontsize=10, shape=box, style="rounded,filled", color="#4f5d2f", fillcolor="#fffaf2", penwidth=1.2];
+  edge [fontname="Inter", fontsize=8.5, color="#5b5348"];
+
+  user [label="Navigateur\nclient / administrateur", shape=oval, fillcolor="#e3ecf7", color="#2a5185"];
+  ci [label="GitHub Actions\n(CI/CD)", shape=oval, fillcolor="#efe5d3", color="#7a6f62"];
+
+  subgraph cluster_host {
+    label="Hôte Docker (Docker Desktop) – projet Compose « artisantn »"; fontsize=11; style="rounded"; color="#7a6f62";
+
+    subgraph cluster_public {
+      label="réseau public"; style="rounded,dashed"; color="#2a5185"; fontcolor="#2a5185"; fontsize=9;
+      gateway [label="gateway\nNginx 1.27 – :8080\nfront-end + API Gateway\nrate limiting", fillcolor="#3a4522", fontcolor="white", color="#3a4522"];
+      grafana [label="grafana :3001\ntableaux de bord", fillcolor="#fbeedd", color="#b7791f"];
+    }
+
+    subgraph cluster_backend {
+      label="réseau backend (communication inter-services)"; style="rounded,dashed"; color="#4f5d2f"; fontcolor="#4f5d2f"; fontsize=9;
+      catalogue [label="catalogue\nFlask :5000\nproduits & stock"];
+      orders [label="orders\nFlask :5000\ncommandes (Saga)"];
+      notifications [label="notifications\nNode.js Express :3000\ne-mails / SMS"];
+      analytics [label="analytics\nFlask :5000\nKPI & segmentation"];
+      prometheus [label="prometheus :9090\ncollecte /metrics\nde tous les services (DNS)", fillcolor="#fbeedd", color="#b7791f"];
+    }
+
+    subgraph cluster_data {
+      label="réseau data (internal : sans accès Internet)"; style="rounded,dashed"; color="#b5562f"; fontcolor="#b5562f"; fontsize=9;
+      catdb [label="catalogue-db\nPostgreSQL 16", shape=cylinder, fillcolor="#e7efe1", color="#2f7d4f"];
+      orddb [label="orders-db\nPostgreSQL 16", shape=cylinder, fillcolor="#e7efe1", color="#2f7d4f"];
+      mongo [label="notifications-db\nMongoDB 7", shape=cylinder, fillcolor="#e7efe1", color="#2f7d4f"];
+      backup [label="backup\npg_dump planifié", fillcolor="#efe5d3"];
+    }
+    sqlite [label="SQLite\n(volume analytics-data)", shape=cylinder, fillcolor="#e7efe1", color="#2f7d4f"];
+    vols [label="Volumes persistants\ncatalogue-data · orders-data · notifications-data\nanalytics-data · prometheus-data · grafana-data · ./backups", shape=folder, fillcolor="#f6f0e6", color="#7a6f62", fontsize=9];
+  }
+
+  user -> gateway [label=" HTTP :8080"];
+  user -> grafana [label=" :3001", style=dashed];
+  ci -> gateway [label=" build + tests\n de bout en bout", style=dotted];
+  gateway -> catalogue [label="/api/catalogue"];
+  gateway -> orders [label="/api/orders"];
+  gateway -> notifications [label="/api/notifications"];
+  gateway -> analytics [label="/api/analytics"];
+  orders -> catalogue [label=" GET produit\n POST reserve/release", color="#b5562f", fontcolor="#b5562f", penwidth=1.6];
+  orders -> notifications [label=" POST /notify", color="#b5562f", fontcolor="#b5562f", penwidth=1.6];
+  catalogue -> notifications [label=" alerte LOW_STOCK", color="#b5562f", fontcolor="#b5562f", style=dashed];
+  analytics -> orders [label=" GET /orders", color="#2a5185", fontcolor="#2a5185"];
+  analytics -> catalogue [label=" GET /products", color="#2a5185", fontcolor="#2a5185"];
+  catalogue -> catdb; orders -> orddb; notifications -> mongo; analytics -> sqlite;
+  backup -> catdb [style=dashed]; backup -> orddb [style=dashed];
+  grafana -> prometheus [style=dotted, color="#b7791f"];
+  { rank=same; catdb; orddb; mongo; backup; }
+}

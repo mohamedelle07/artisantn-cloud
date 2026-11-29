@@ -1,0 +1,19 @@
+digraph G {
+  graph [rankdir=LR, fontname="Inter", bgcolor="white", pad=0.25, nodesep=0.3, ranksep=0.45, dpi=200];
+  node [fontname="Inter", fontsize=10, shape=box, style="rounded,filled", color="#4f5d2f", fillcolor="#fffaf2", penwidth=1.2];
+  edge [color="#5b5348"];
+  push [label="git push /\npull request", shape=oval, fillcolor="#e3ecf7", color="#2a5185"];
+  subgraph cluster_tests { label="Job 1 – tests unitaires (en parallèle)"; style="rounded,dashed"; color="#4f5d2f"; fontname="Inter"; fontsize=9;
+    py [label="pytest ×3\ncatalogue · orders · analytics"];
+    nd [label="node --test\nnotifications"];
+  }
+  subgraph cluster_int { label="Job 2 – build & intégration"; style="rounded,dashed"; color="#b5562f"; fontname="Inter"; fontsize=9;
+    cfg [label="docker compose\nconfig"];
+    build [label="docker compose\nbuild (5 images)"];
+    up [label="docker compose\nup -d"];
+    smoke [label="smoke-test.sh\n(9 vérifications\nde bout en bout)"];
+    down [label="docker compose\ndown -v"];
+  }
+  ok [label="✔ badge vert\n(ou logs si échec)", shape=oval, fillcolor="#e7efe1", color="#2f7d4f"];
+  push -> py; push -> nd; py -> cfg; nd -> cfg; cfg -> build -> up -> smoke -> down -> ok;
+}
