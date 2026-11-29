@@ -1,9 +1,9 @@
 # ArtisanTN Cloud – Cloudifier une PME e-business avec des microservices
 
-![CI/CD](https://github.com/<VOTRE-COMPTE>/artisantn-cloud/actions/workflows/ci.yml/badge.svg)
+![CI/CD](https://github.com/<mohamedelle07>/artisantn-cloud/actions/workflows/ci.yml/badge.svg)
 
 Mini-projet de **Cloud Computing** – 3ᵉ année E-business – M. Kais LOUKIL
-Équipe : `Nom 1`, `Nom 2`, `Nom 3`, `Nom 4`
+Équipe : `Mohamed Elleuch`, `Ayoub Abdelhedi`
 
 Prototype d'architecture microservices conteneurisée pour une PME tunisienne de vente en ligne
 de produits artisanaux (cosmétiques naturels, huiles essentielles, savons).
